@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New client onboarding — Demo Agency</title>
+<style>
+  :root{--bg:#0b0d12;--card:#141821;--line:#262c3a;--txt:#e8ebf2;--mut:#8b93a7;--acc:#6c8cff;--hot:#ff6b4a;--warm:#f5b84a;--cold:#5aa9e6}
+  *{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt);display:grid;place-items:center;min-height:100vh;padding:24px}
+  .wrap{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:960px;width:100%}
+  @media(max-width:800px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px}
+  h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
+  label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+  input,select,textarea{width:100%;background:#0f131b;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:10px 12px;font:inherit}
+  textarea{min-height:110px;resize:vertical}
+  button{margin-top:20px;width:100%;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:12px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.6}
+  .empty{color:var(--mut)}
+  .score{font-size:48px;font-weight:700}.tier{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;text-transform:uppercase;margin-left:8px}
+  .k{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:18px}
+  .draft{white-space:pre-wrap;background:#0f131b;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:6px}
+  ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}.pill{font-size:11px;padding:1px 7px;border-radius:99px;background:#262c3a;color:var(--mut);margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="card" id="f">
+    <h1>New client signed</h1>
+    <p class="sub">Trigger: contract signed or payment received.</p>
+    <label>Client name</label><input name="client_name" value="Mark Evans">
+    <label>Email</label><input name="email" type="email" value="mark@evansroofing.com">
+    <label>Company</label><input name="company" value="Evans Roofing LLC">
+    <label>Package</label><input name="package" value="Lead follow-up automation - $2,500">
+    <label>Start date</label><input name="start_date" type="date" value="2027-01-08">
+    <label>Sales call notes</label>
+    <textarea name="notes">Uses HubSpot free and Gmail. 3 sales reps. Wants missed-call text-back and automatic follow-ups for quotes. Busy season starts March.</textarea>
+    <button id="b">Run onboarding</button>
+  </form>
+  <div class="card" id="out"><h1>Onboarding plan</h1><p class="empty">Run it to generate the welcome email, kickoff agenda, task checklist and folder structure in seconds.</p></div>
+</div>
+<script>
+const WEBHOOK='http://localhost:5678/webhook/onboard';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const li=a=>'<ul>'+(a||[]).map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+document.getElementById('f').onsubmit=async e=>{
+  e.preventDefault();const b=document.getElementById('b'),out=document.getElementById('out');
+  b.disabled=true;b.textContent='Building plan…';
+  try{
+    const d=await (await fetch(WEBHOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))})).json();
+    out.innerHTML=`<h1>Onboarding plan <span class="pill">${esc(d.project_code)}</span></h1>
+    <div class="k">Welcome email</div><div class="draft"><b>${esc(d.welcome_subject)}</b>\n\n${esc(d.welcome_body)}</div>
+    <div class="k">Kickoff agenda</div>${li((d.kickoff_agenda||[]).map(esc))}
+    <div class="k">Checklist</div>${li((d.checklist||[]).map(t=>esc(t.task)+'<span class="pill">'+esc(t.owner)+' · day '+esc(t.due_in_days)+'</span>'))}
+    <div class="k">Drive folders</div>${li((d.folders||[]).map(esc))}
+    <div class="k">Risks flagged</div>${li((d.risks||[]).map(esc))}`;
+  }catch(err){out.innerHTML='<h1>Error</h1><p class="empty">'+esc(err.message)+'</p>';}
+  b.disabled=false;b.textContent='Run onboarding';
+};
+</script>
+</body>
+</html>

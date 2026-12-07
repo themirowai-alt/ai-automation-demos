@@ -1,0 +1,206 @@
+{
+  "name": "Client Onboarding Automation (AI)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "onboard",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "b1",
+      "name": "New Client (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "onboard-demo"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'deepseek/deepseek-chat', max_tokens: 1200, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: \"You are an onboarding coordinator for a digital agency. From the new client data, produce an onboarding plan. Reply ONLY with minified JSON: {\\\"welcome_subject\\\":string,\\\"welcome_body\\\":\\\"warm welcome email, 5-7 sentences, same language as the notes\\\",\\\"kickoff_agenda\\\":[5 short items],\\\"checklist\\\":[{\\\"task\\\":string,\\\"owner\\\":\\\"agency|client\\\",\\\"due_in_days\\\":number}] (6-8 items),\\\"folders\\\":[4-6 folder names],\\\"risks\\\":[1-3 short risks based only on the notes]}. Never invent facts, results or promises.\" }, { role: 'user', content: 'New client:\\n' + JSON.stringify($json.body) }] }) }}",
+        "options": {}
+      },
+      "id": "b2",
+      "name": "AI: Build Onboarding Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "tZBjiNrzoRLEAcPl",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('New Client (Webhook)').first().json.body || {};\nconst t = $input.first().json.choices?.[0]?.message?.content || '{}';\nlet ai = {}; try { ai = JSON.parse((t.match(/\\{[\\s\\S]*\\}/)||[t])[0]); } catch(e) { ai = {}; }\nconst slug = (c.company||'client').toLowerCase().replace(/[^a-z0-9]+/g,'-');\nreturn [{ json: { ...c, slug, project_code: 'PRJ-' + Date.now().toString().slice(-6),\n  welcome_subject: ai.welcome_subject||'', welcome_body: ai.welcome_body||'',\n  kickoff_agenda: ai.kickoff_agenda||[], checklist: ai.checklist||[], folders: ai.folders||[], risks: ai.risks||[] } }];"
+      },
+      "id": "b3",
+      "name": "Parse Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $json.project_code + ' - ' + $json.company }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root"
+        },
+        "options": {}
+      },
+      "id": "b4",
+      "name": "Drive: Client Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        720,
+        60
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "title": "={{ $json.company }}",
+        "options": {}
+      },
+      "id": "b5",
+      "name": "Notion: Project Page",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        220
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.welcome_subject }}",
+        "emailType": "text",
+        "message": "={{ $json.welcome_body }}",
+        "options": {}
+      },
+      "id": "b6",
+      "name": "Gmail: Welcome Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        380
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "b7",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "New Client (Webhook)": {
+      "main": [
+        [
+          {
+            "node": "AI: Build Onboarding Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: Build Onboarding Plan": {
+      "main": [
+        [
+          {
+            "node": "Parse Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Plan": {
+      "main": [
+        [
+          {
+            "node": "Drive: Client Folder",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notion: Project Page",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gmail: Welcome Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

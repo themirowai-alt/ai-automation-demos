@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get a quote — Demo Agency</title>
+<style>
+  :root{--bg:#0b0d12;--card:#141821;--line:#262c3a;--txt:#e8ebf2;--mut:#8b93a7;--acc:#6c8cff;--hot:#ff6b4a;--warm:#f5b84a;--cold:#5aa9e6}
+  *{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt);display:grid;place-items:center;min-height:100vh;padding:24px}
+  .wrap{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:960px;width:100%}
+  @media(max-width:800px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px}
+  h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
+  label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+  input,select,textarea{width:100%;background:#0f131b;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:10px 12px;font:inherit}
+  textarea{min-height:110px;resize:vertical}
+  button{margin-top:20px;width:100%;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:12px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.6}
+  .empty{color:var(--mut)}
+  .score{font-size:48px;font-weight:700}.tier{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;text-transform:uppercase;margin-left:8px}
+  .k{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:18px}
+  .draft{white-space:pre-wrap;background:#0f131b;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="card" id="f">
+    <h1>Tell us about your project</h1>
+    <p class="sub">We reply within 24h.</p>
+    <label>Name</label><input name="name" required value="Sarah Miller">
+    <label>Work email</label><input name="email" type="email" required value="sarah@brightdental.com">
+    <label>Company</label><input name="company" value="Bright Dental Group (4 clinics)">
+    <label>Budget</label>
+    <select name="budget"><option>Under $1k</option><option>$1k–$5k</option><option selected>$5k–$15k</option><option>$15k+</option></select>
+    <label>What do you need?</label>
+    <textarea name="message">We lose a lot of patient enquiries from our website and Instagram. Need an automated system that answers, books appointments in our calendar and follows up. Want it live before February.</textarea>
+    <button id="b">Send</button>
+  </form>
+  <div class="card" id="out"><h1>AI qualification</h1><p class="empty">Submit the form to see how the lead is scored, routed and answered in real time.</p></div>
+</div>
+<script>
+const WEBHOOK = 'http://localhost:5678/webhook/lead';
+const colors = {hot:'var(--hot)',warm:'var(--warm)',cold:'var(--cold)'};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const b = document.getElementById('b'), out = document.getElementById('out');
+  b.disabled = true; b.textContent = 'Scoring with Claude…';
+  try {
+    const r = await fetch(WEBHOOK, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+    const d = await r.json();
+    out.innerHTML = `<h1>AI qualification</h1>
+      <div><span class="score">${esc(d.score)}/10</span><span class="tier" style="background:${colors[d.tier]||'#444'}">${esc(d.tier)}</span></div>
+      <div class="k">Why</div><div>${esc(d.reason)}</div>
+      <div class="k">Next action</div><div>${esc(d.next_action)}</div>
+      <div class="k">Auto-reply draft</div><div class="draft">${esc(d.reply_draft)}</div>
+      <div class="k">Routing</div><div>${d.score >= 7 ? 'Sales alerted on Telegram + logged in CRM' : 'Nurture email sent + logged in CRM'}</div>`;
+  } catch (err) { out.innerHTML = '<h1>Error</h1><p class="empty">' + esc(err.message) + '</p>'; }
+  b.disabled = false; b.textContent = 'Send';
+};
+</script>
+</body>
+</html>
